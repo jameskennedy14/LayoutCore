@@ -53,6 +53,21 @@ python3 grader/grade.py --item P10 --solution Reference/P10.lean --verdict neg
 
 CI runs build, self-test, task drift check, differential test and mutation check on every push.
 
+## Evaluating models
+
+`harness/run_eval.py` gives a model the agent-facing task plus the library source, grades each
+answer with the real grader (kernel track), and feeds the grader's errors back for up to
+`--attempts` tries. Answer keys never reach the model. `harness/summarize.py` reports, per
+model: first-try and with-feedback solve rates, split into real-reasoning vs. calibration
+items, verdict accuracy on prove-or-disprove items, output tokens and cost.
+
+- **Open-weight models, free:** `harness/kaggle_open_models.ipynb` runs Qwen3-8B (general) and
+  two Lean-specialized provers, Goedel-Prover-V2-8B and DeepSeek-Prover-V2-7B, on Kaggle's free
+  T4 GPUs through Ollama's OpenAI-compatible API. Instructions are in its first cell.
+- **Any OpenAI-compatible server:** `--backend openai --base-url http://host:port/v1`.
+- **Claude models:** `--backend anthropic` (needs `ANTHROPIC_API_KEY`).
+- **Free dry run:** `--models mock` replays the reference proofs after a deliberate failure.
+
 ## Items
 
 | ID | Tier | Kind | Key | Source | Calibration? |

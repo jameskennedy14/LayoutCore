@@ -154,7 +154,10 @@ def grade(item, solution_src, verdict, track="kernel", timeout=600, key=None, ws
         if code != 0:
             errs = [l for l in out.splitlines() if "error" in l][:5]
             stage = "match" if "Submission/Check.lean" in out and "Sol.lean" not in "\n".join(errs) else "build"
-            return done(f"{stage}: " + (" | ".join(errs) or out[-500:]))
+            # Full compiler messages (minus Lake's trace noise), for feedback to agents.
+            log = "\n".join(l for l in out.splitlines()
+                            if not l.startswith(("trace:", "✔", "⣿")))[-6000:]
+            return done(f"{stage}: " + (" | ".join(errs) or out[-500:]), log=log)
 
         m = re.search(r"'_tlb_check' depends on axioms: \[([^\]]*)\]", out)
         axioms = [a.strip() for a in m.group(1).split(",")] if m else []
