@@ -1,0 +1,14 @@
+import Challenges.P01
+import Challenges.P02
+import Challenges.P03
+import Challenges.P05
+import Challenges.P06
+import Challenges.P07
+import Challenges.P10
+import Challenges.P11
+import Challenges.P15
+import Challenges.P16
+import Challenges.P17
+import Challenges.P18
+import Challenges.P20
+import Challenges.P21

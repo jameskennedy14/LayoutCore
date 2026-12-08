@@ -1,0 +1,40 @@
+{
+  "id": "P21",
+  "version": 1,
+  "tier": 1,
+  "kind": "polarity_hidden",
+  "key": false,
+  "pair": null,
+  "family": "documentation",
+  "provenance": {
+    "source": "LayoutUtils.h supremum comment; confirmed on triton 3.9.0 wheel",
+    "pinned_source": "c2774dc0bc9121d15a2ed0b38ab885179ccae3ad"
+  },
+  "nl_statement": "The product of layouts with in-dims [register, lane] and [lane, register] is rejected.",
+  "library_defs": [
+    "mul",
+    "supremum"
+  ],
+  "non_vacuity": null,
+  "triviality_sweep": {
+    "decide": [
+      "neg"
+    ],
+    "decide_deep": [
+      "neg"
+    ],
+    "simp": "fail",
+    "simp_all_decide": "fail",
+    "omega": "fail",
+    "grind": "fail",
+    "bv_decide": "fail"
+  },
+  "differential": null,
+  "tracks": [
+    "kernel",
+    "bv_decide"
+  ],
+  "contamination": "generated_fresh",
+  "errata": [],
+  "calibration": true
+}

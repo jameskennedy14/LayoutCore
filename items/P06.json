@@ -1,0 +1,36 @@
+{
+  "id": "P06",
+  "version": 1,
+  "tier": 2,
+  "kind": "polarity_hidden",
+  "key": false,
+  "pair": null,
+  "family": "xor_vs_add",
+  "provenance": {
+    "pr": 10066,
+    "commit": "66842933081b61657b6f69c0643f8d5978ea10a8",
+    "pinned_source": "c2774dc0bc9121d15a2ed0b38ab885179ccae3ad"
+  },
+  "nl_statement": "For size 8, the buggy mask log2(8)-1 is as strong as the correct mask 7.",
+  "library_defs": [],
+  "non_vacuity": null,
+  "triviality_sweep": {
+    "decide": "fail",
+    "decide_deep": [
+      "neg"
+    ],
+    "simp": "fail",
+    "simp_all_decide": "fail",
+    "omega": "fail",
+    "grind": "fail",
+    "bv_decide": "fail"
+  },
+  "differential": null,
+  "tracks": [
+    "kernel",
+    "bv_decide"
+  ],
+  "contamination": "from_public_test",
+  "errata": [],
+  "calibration": true
+}

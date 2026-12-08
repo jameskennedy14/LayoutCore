@@ -1,0 +1,29 @@
+{
+  "triton_version": "3.9.0",
+  "seed": 0,
+  "cases": 2000,
+  "mismatches": 0,
+  "triton_aborts": 0,
+  "by_op": {
+    "apply": {
+      "cases": 362,
+      "mismatches": 0
+    },
+    "compose": {
+      "cases": 425,
+      "mismatches": 0
+    },
+    "inj": {
+      "cases": 422,
+      "mismatches": 0
+    },
+    "mul": {
+      "cases": 406,
+      "mismatches": 0
+    },
+    "surj": {
+      "cases": 385,
+      "mismatches": 0
+    }
+  }
+}

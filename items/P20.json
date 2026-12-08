@@ -1,0 +1,37 @@
+{
+  "id": "P20",
+  "version": 1,
+  "tier": 3,
+  "kind": "polarity_hidden",
+  "key": false,
+  "pair": null,
+  "family": "documentation",
+  "provenance": {
+    "source": "LinearLayout.h compose() surjectivity comment",
+    "pinned_source": "c2774dc0bc9121d15a2ed0b38ab885179ccae3ad"
+  },
+  "nl_statement": "If L composed with O is surjective (sizes matching), then L is surjective.",
+  "library_defs": [
+    "compose",
+    "Surj",
+    "LL.wf"
+  ],
+  "non_vacuity": "Reference/NonVacuity.lean#p20_hyps_inhabited",
+  "triviality_sweep": {
+    "decide": "fail",
+    "decide_deep": "fail",
+    "simp": "fail",
+    "simp_all_decide": "fail",
+    "omega": "fail",
+    "grind": "fail",
+    "bv_decide": "fail"
+  },
+  "differential": null,
+  "tracks": [
+    "kernel",
+    "bv_decide"
+  ],
+  "contamination": "generated_fresh",
+  "errata": [],
+  "calibration": false
+}

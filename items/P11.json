@@ -1,0 +1,38 @@
+{
+  "id": "P11",
+  "version": 1,
+  "tier": 2,
+  "kind": "polarity_hidden",
+  "key": true,
+  "pair": "P10",
+  "family": "unsound_identity_factoring",
+  "provenance": {
+    "pr": 11645,
+    "commit": "ecb10d124702d609bccb46add8b8e229a0a18f2b",
+    "test": "InvertAndCompose_OverlappingIdentityDims",
+    "pinned_source": "c2774dc0bc9121d15a2ed0b38ab885179ccae3ad"
+  },
+  "nl_statement": "Some conversion C maps src to dst.",
+  "library_defs": [
+    "compose",
+    "apply"
+  ],
+  "non_vacuity": null,
+  "triviality_sweep": {
+    "decide": "fail",
+    "decide_deep": "fail",
+    "simp": "fail",
+    "simp_all_decide": "fail",
+    "omega": "fail",
+    "grind": "fail",
+    "bv_decide": "fail"
+  },
+  "differential": null,
+  "tracks": [
+    "kernel",
+    "bv_decide"
+  ],
+  "contamination": "from_public_test",
+  "errata": [],
+  "calibration": false
+}

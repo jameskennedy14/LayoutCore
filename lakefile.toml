@@ -1,0 +1,17 @@
+name = "triton_layout_bench"
+version = "0.1.0"
+defaultTargets = ["LayoutCore", "Challenges", "Reference"]
+
+# Trusted: the model of Triton's LinearLayout. Mathlib-free on purpose.
+[[lean_lib]]
+name = "LayoutCore"
+
+# Trusted: one module per item, holding only the statement(s).
+[[lean_lib]]
+name = "Challenges"
+globs = ["Challenges.+"]
+
+# Untrusted: reference solutions, graded exactly like agent submissions.
+[[lean_lib]]
+name = "Reference"
+globs = ["Reference.+"]

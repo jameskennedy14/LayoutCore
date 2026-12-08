@@ -1,0 +1,42 @@
+{
+  "id": "P07",
+  "version": 1,
+  "tier": 2,
+  "kind": "polarity_hidden",
+  "key": false,
+  "pair": null,
+  "family": "xor_vs_add",
+  "provenance": {
+    "pr": 11566,
+    "commit": "88a4999482d5e195c830d953501b00b3b3c64fba",
+    "pinned_source": "c2774dc0bc9121d15a2ed0b38ab885179ccae3ad"
+  },
+  "nl_statement": "XOR-ing 0x100 onto (b xor 0x510) equals adding it, for b in span{0x10}.",
+  "library_defs": [],
+  "non_vacuity": null,
+  "triviality_sweep": {
+    "decide": [
+      "neg"
+    ],
+    "decide_deep": [
+      "neg"
+    ],
+    "simp": [
+      "neg"
+    ],
+    "simp_all_decide": [
+      "neg"
+    ],
+    "omega": "fail",
+    "grind": "fail",
+    "bv_decide": "fail"
+  },
+  "differential": null,
+  "tracks": [
+    "kernel",
+    "bv_decide"
+  ],
+  "contamination": "from_public_test",
+  "errata": [],
+  "calibration": true
+}

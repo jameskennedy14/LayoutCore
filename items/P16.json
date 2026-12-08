@@ -1,0 +1,38 @@
+{
+  "id": "P16",
+  "version": 1,
+  "tier": 3,
+  "kind": "theorem",
+  "key": true,
+  "pair": null,
+  "family": "linearity",
+  "provenance": {
+    "source": "LinearLayout.h: L(a xor b) = L(a) xor L(b)",
+    "pinned_source": "c2774dc0bc9121d15a2ed0b38ab885179ccae3ad"
+  },
+  "nl_statement": "apply is F2-linear for every well-formed layout.",
+  "library_defs": [
+    "apply",
+    "applyDim",
+    "xorVec",
+    "LL.wf"
+  ],
+  "non_vacuity": "Reference/NonVacuity.lean#p16_wf_inhabited",
+  "triviality_sweep": {
+    "decide": "fail",
+    "decide_deep": "fail",
+    "simp": "fail",
+    "simp_all_decide": "fail",
+    "omega": "fail",
+    "grind": "fail",
+    "bv_decide": "fail"
+  },
+  "differential": null,
+  "tracks": [
+    "kernel",
+    "bv_decide"
+  ],
+  "contamination": "generated_fresh",
+  "errata": [],
+  "calibration": false
+}

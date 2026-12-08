@@ -1,0 +1,37 @@
+{
+  "id": "P05",
+  "version": 1,
+  "tier": 1,
+  "kind": "witness",
+  "key": true,
+  "pair": null,
+  "family": "inversion",
+  "provenance": {
+    "test": "SharedSwizzled2D_MaxPhaseOnly",
+    "source": "unittest/Dialect/TritonGPU/LinearLayoutConversionsTest.cpp:2758",
+    "pinned_source": "c2774dc0bc9121d15a2ed0b38ab885179ccae3ad"
+  },
+  "nl_statement": "Some layout R inverts the 10-bit swizzled shared-memory layout S on both sides (S then R is the identity, and R then S is the identity).",
+  "library_defs": [
+    "compose",
+    "apply"
+  ],
+  "non_vacuity": null,
+  "triviality_sweep": {
+    "decide": "fail",
+    "decide_deep": "fail",
+    "simp": "fail",
+    "simp_all_decide": "fail",
+    "omega": "fail",
+    "grind": "fail",
+    "bv_decide": "fail"
+  },
+  "differential": null,
+  "tracks": [
+    "kernel",
+    "bv_decide"
+  ],
+  "contamination": "from_public_test",
+  "errata": [],
+  "calibration": false
+}

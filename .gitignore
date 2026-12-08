@@ -1,0 +1,4 @@
+.lake/
+.venv/
+diff/_gen.lean
+__pycache__/

@@ -1,0 +1,36 @@
+{
+  "id": "P03",
+  "version": 1,
+  "tier": 1,
+  "kind": "witness",
+  "key": true,
+  "pair": null,
+  "family": "inversion",
+  "provenance": {
+    "test": "InvertAndCompose_Simple",
+    "pinned_source": "c2774dc0bc9121d15a2ed0b38ab885179ccae3ad"
+  },
+  "nl_statement": "Some C satisfies C composed with l2 = l1.",
+  "library_defs": [
+    "compose",
+    "apply"
+  ],
+  "non_vacuity": null,
+  "triviality_sweep": {
+    "decide": "fail",
+    "decide_deep": "fail",
+    "simp": "fail",
+    "simp_all_decide": "fail",
+    "omega": "fail",
+    "grind": "fail",
+    "bv_decide": "fail"
+  },
+  "differential": null,
+  "tracks": [
+    "kernel",
+    "bv_decide"
+  ],
+  "contamination": "from_public_test",
+  "errata": [],
+  "calibration": false
+}

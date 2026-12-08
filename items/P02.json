@@ -1,0 +1,39 @@
+{
+  "id": "P02",
+  "version": 1,
+  "tier": 1,
+  "kind": "compute",
+  "key": true,
+  "pair": null,
+  "family": "swizzle",
+  "provenance": {
+    "source": "LinearLayout.h header comment",
+    "pinned_source": "c2774dc0bc9121d15a2ed0b38ab885179ccae3ad"
+  },
+  "nl_statement": "The header's swizzle layout maps (t, w) to (t, w xor t).",
+  "library_defs": [
+    "apply"
+  ],
+  "non_vacuity": null,
+  "triviality_sweep": {
+    "decide": [
+      "pos"
+    ],
+    "decide_deep": [
+      "pos"
+    ],
+    "simp": "fail",
+    "simp_all_decide": "fail",
+    "omega": "fail",
+    "grind": "fail",
+    "bv_decide": "fail"
+  },
+  "differential": null,
+  "tracks": [
+    "kernel",
+    "bv_decide"
+  ],
+  "contamination": "from_public_test",
+  "errata": [],
+  "calibration": true
+}

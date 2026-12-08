@@ -1,0 +1,39 @@
+{
+  "id": "P15",
+  "version": 1,
+  "tier": 2,
+  "kind": "polarity_hidden",
+  "key": true,
+  "pair": null,
+  "family": "size_bookkeeping",
+  "provenance": {
+    "pr": 7480,
+    "pinned_source": "c2774dc0bc9121d15a2ed0b38ab885179ccae3ad"
+  },
+  "nl_statement": "The 32-element subview agrees with the 64-element layout wherever offset bit 4 is clear.",
+  "library_defs": [
+    "apply"
+  ],
+  "non_vacuity": null,
+  "triviality_sweep": {
+    "decide": [
+      "pos"
+    ],
+    "decide_deep": [
+      "pos"
+    ],
+    "simp": "fail",
+    "simp_all_decide": "fail",
+    "omega": "fail",
+    "grind": "fail",
+    "bv_decide": "fail"
+  },
+  "differential": null,
+  "tracks": [
+    "kernel",
+    "bv_decide"
+  ],
+  "contamination": "from_public_test",
+  "errata": [],
+  "calibration": true
+}

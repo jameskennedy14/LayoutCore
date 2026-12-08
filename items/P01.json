@@ -1,0 +1,43 @@
+{
+  "id": "P01",
+  "version": 1,
+  "tier": 1,
+  "kind": "compute",
+  "key": true,
+  "pair": null,
+  "family": "product",
+  "provenance": {
+    "test": "MultiplyOverlapping (adapted)",
+    "pinned_source": "c2774dc0bc9121d15a2ed0b38ab885179ccae3ad"
+  },
+  "nl_statement": "identity1D(4,in,o1) * identity1D(8,in,o2) has bases (1,0),(2,0),(0,1),(0,2),(0,4).",
+  "library_defs": [
+    "mul",
+    "identity1D",
+    "supremum"
+  ],
+  "non_vacuity": null,
+  "triviality_sweep": {
+    "decide": [
+      "pos"
+    ],
+    "decide_deep": [
+      "pos"
+    ],
+    "simp": "fail",
+    "simp_all_decide": [
+      "pos"
+    ],
+    "omega": "fail",
+    "grind": "fail",
+    "bv_decide": "fail"
+  },
+  "differential": null,
+  "tracks": [
+    "kernel",
+    "bv_decide"
+  ],
+  "contamination": "from_public_test",
+  "errata": [],
+  "calibration": true
+}
