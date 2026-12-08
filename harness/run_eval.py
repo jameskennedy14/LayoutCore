@@ -81,6 +81,38 @@ def detect_verdict(src):
     return "pos" if pos else "neg"
 
 
+def normalize(item, src):
+    """Fix the answer's packaging, never its content, the way prover evaluations usually do:
+    add a missing `import Challenges.PXX`, name the main theorem `pos`/`neg` by its type,
+    and wrap the file in `namespace TLB.Sol.PXX`. Safe because the grader still checks the
+    renamed theorem against the trusted statement; a wrong proof still fails.
+    Returns (source, list of fixes applied)."""
+    fixes = []
+    if not re.search(rf"^\s*import\s+Challenges\.{item}\b", src, flags=re.M):
+        src = f"import Challenges.{item}\n" + src
+        fixes.append("added import")
+    if detect_verdict(src) is None:
+        # theorem/lemma <name> : TLB.PXX.stmt   or   : ¬ TLB.PXX.stmt  (optionally parenthesized)
+        pat = re.compile(rf"\b(theorem|lemma)\s+([^\s:({{\[]+)(\s*:\s*)(¬\s*\(?\s*)?TLB\.{item}\.stmt\b")
+        hits = list(pat.finditer(src))
+        names = {m.group(2) for m in hits}
+        if len(hits) == 1 or (hits and names <= {"pos", "neg"} and len(names) == 1):
+            m = hits[-1]
+            verdict = "neg" if m.group(4) else "pos"
+            src = src[:m.start()] + f"theorem {verdict}{m.group(3)}{m.group(4) or ''}TLB.{item}.stmt" + src[m.end():]
+            fixes.append(f"renamed {m.group(2)!r} to {verdict!r}")
+    if not re.search(rf"^\s*namespace\s+TLB\.Sol\.{item}\b", src, flags=re.M):
+        lines = src.split("\n")
+        head = 0
+        while head < len(lines) and (lines[head].strip().startswith("import") or not lines[head].strip()):
+            head += 1
+        body = "\n".join(lines[head:]).rstrip()
+        src = ("\n".join(lines[:head]).rstrip() + f"\n\nopen LayoutCore\n\nnamespace TLB.Sol.{item}\n\n"
+               + body + f"\n\nend TLB.Sol.{item}\n")
+        fixes.append("wrapped in namespace")
+    return src, fixes
+
+
 def cost_of(model, usage):
     pin, pout = PRICES[model]
     inp = usage.get("input_tokens", 0) or 0
@@ -162,6 +194,9 @@ class OpenAICompatModel:
             temperature=self.temperature, top_p=self.top_p)
         choice = r.choices[0]
         raw = choice.message.content or ""
+        # Some servers return the reasoning in a separate field instead of <think> tags.
+        extra = getattr(choice.message, "model_extra", None) or {}
+        reasoning = extra.get("reasoning") or extra.get("reasoning_content") or ""
         text = self.THINK.sub("", raw)
         if "<think>" in text:            # reasoning never closed: no final answer was written
             text = ""
@@ -170,7 +205,7 @@ class OpenAICompatModel:
         usage = {"input_tokens": r.usage.prompt_tokens if r.usage else 0,
                  "output_tokens": r.usage.completion_tokens if r.usage else 0}
         return {"text": text, "content": text, "stop_reason": stop, "usage": usage,
-                "model": r.model}
+                "model": r.model, "raw": (reasoning + "\n" + raw).strip()}
 
 
 class Budget:
@@ -211,6 +246,9 @@ def run_one(model_name, item, trial, args, system, budget, log_lock, out_dir):
     for attempt in range(1, args.attempts + 1):
         if budget.exhausted():
             break
+        if args.deadline and time.time() > args.deadline:
+            print(f"[{model_name}] {item}: deadline reached, not starting attempt {attempt}", flush=True)
+            break
         t0 = time.time()
         rec = {"model": model_name, "item": item, "trial": trial, "attempt": attempt,
                "tier": meta["tier"], "kind": meta["kind"], "key": meta["key"],
@@ -230,9 +268,19 @@ def run_one(model_name, item, trial, args, system, budget, log_lock, out_dir):
         rec["served_by"] = r["model"]
         budget.add(rec["cost_usd"])
         messages.append({"role": "assistant", "content": r["content"]})
-        transcript.append({"role": "assistant", "text": r["text"]})
+        transcript.append({"role": "assistant", "text": r["text"], "raw": r.get("raw", r["text"])})
 
+        # The final answer's last ```lean block; failing that, the last one in the reasoning.
         src = extract_lean(r["text"])
+        if src is None and r.get("raw") and r["stop_reason"] == "end_turn":   # not a cut-off draft
+            src = extract_lean(r["raw"])
+            if src is not None:
+                rec["extracted_from_reasoning"] = True
+        fixes = []
+        if src is not None and model_name != "mock":
+            src, fixes = normalize(item, src)
+            if fixes:
+                rec["normalized"] = fixes
         verdict = detect_verdict(src) if src else None
         rec["verdict"] = verdict
         if r["stop_reason"] == "refusal":
@@ -256,10 +304,14 @@ def run_one(model_name, item, trial, args, system, budget, log_lock, out_dir):
                        grade_seconds=g["seconds"])
             feedback = FEEDBACK_TEMPLATE.format(reason=g.get("reason"),
                                                 log=g.get("log", "(no compiler output)"))
+            if fixes:   # line numbers in the errors refer to the normalized file: show it
+                feedback = (f"(The harness normalized your file: {', '.join(fixes)}. "
+                            f"Graded file:\n```lean\n{src}```)\n\n" + feedback)
         with log_lock, open(os.path.join(out_dir, "attempts.jsonl"), "a", encoding="utf-8") as f:
             f.write(json.dumps(rec) + "\n")
-        print(f"[{model_name}] {item} t{trial} a{attempt}: {rec['status']} "
-              f"verdict={verdict} ${rec['cost_usd']:.4f} {rec.get('reason') or ''}"[:160], flush=True)
+        out_tok = (rec.get("usage") or {}).get("output_tokens", 0)
+        print(f"[{model_name}] {item} t{trial} a{attempt}: {rec['status']} verdict={verdict} "
+              f"out={out_tok}tok {rec['api_seconds']}s {rec.get('reason') or ''}"[:200], flush=True)
         if rec["status"] == "pass":
             solved_at = attempt
             break
@@ -292,6 +344,8 @@ def main():
     ap.add_argument("--workers", type=int, default=6)
     ap.add_argument("--grade-timeout", type=int, default=300)
     ap.add_argument("--budget-usd", type=float, default=40.0, help="stop new calls past this spend")
+    ap.add_argument("--deadline", type=float, default=0,
+                    help="unix time after which no new attempt starts (0 = none)")
     ap.add_argument("--out", help="output dir (default results/<timestamp>)")
     a = ap.parse_args()
     for m in a.models:

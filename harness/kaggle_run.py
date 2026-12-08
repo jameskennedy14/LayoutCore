@@ -24,20 +24,22 @@ REPO_URL = "https://github.com/jameskennedy14/LayoutCore.git"
 REPO = "/root/LayoutCore"
 WORK = "/kaggle/working" if os.path.isdir("/kaggle/working") else os.getcwd()
 OUT = os.path.join(WORK, "results")
-ATTEMPTS = 3          # first try + up to 2 retries with grader feedback
+ATTEMPTS = 2          # first try + 1 retry with grader feedback (keeps the run under 12 h)
 TRIALS = 1
 ITEMS = os.environ.get("TLB_ITEMS", "").split() or None
+RUN_LIMIT_H = 11.3    # Kaggle stops sessions at 12 h; leave time for the summary and zip
 SMOKE_ONLY = os.environ.get("TLB_SMOKE_ONLY") == "1"
 
-# GGUF Q8_0 (near-lossless) builds. num_ctx must hold the ~5k-token prompt, earlier attempts
-# and the new answer. DeepSeek-Prover-V2-7B has no grouped-query attention, so its KV cache
-# is ~3x larger per token: on two GPUs it gets both, on one GPU a smaller build.
+# GGUF Q8_0 (near-lossless) builds. These models reason at length (Qwen3-8B used >4k tokens
+# on the easiest item), so each answer may use 16k tokens; num_ctx 32k holds that plus the
+# ~5k-token prompt and the previous attempt. DeepSeek-Prover-V2-7B has no grouped-query
+# attention (KV cache ~3x larger per token): on two GPUs it gets both, on one a smaller build.
 MODELS = {
-    "qwen3-8b": {"gguf": "hf.co/Qwen/Qwen3-8B-GGUF:Q8_0", "num_ctx": 24576, "max_tokens": 8192},
+    "qwen3-8b": {"gguf": "hf.co/Qwen/Qwen3-8B-GGUF:Q8_0", "num_ctx": 32768, "max_tokens": 16384},
     "goedel-prover-v2-8b": {"gguf": "hf.co/mradermacher/Goedel-Prover-V2-8B-GGUF:Q8_0",
-                            "num_ctx": 24576, "max_tokens": 8192},
+                            "num_ctx": 32768, "max_tokens": 16384},
     "deepseek-prover-v2-7b": {"gguf": "hf.co/unsloth/DeepSeek-Prover-V2-7B-GGUF:Q8_0",
-                              "num_ctx": 24576, "max_tokens": 8192},
+                              "num_ctx": 32768, "max_tokens": 16384},
 }
 
 os.environ["PATH"] = os.path.expanduser("~/.elan/bin") + ":" + os.environ["PATH"]
@@ -79,7 +81,7 @@ def schedule(n_gpus):
         return [[("qwen3-8b", "0", 11434), ("goedel-prover-v2-8b", "1", 11435)],
                 [("deepseek-prover-v2-7b", "0,1", 11436)]]
     MODELS["deepseek-prover-v2-7b"].update(
-        gguf="hf.co/unsloth/DeepSeek-Prover-V2-7B-GGUF:Q6_K", num_ctx=16384, max_tokens=6144)
+        gguf="hf.co/unsloth/DeepSeek-Prover-V2-7B-GGUF:Q6_K", num_ctx=16384, max_tokens=8192)
     return [[("qwen3-8b", "0", 11434)], [("goedel-prover-v2-8b", "0", 11435)],
             [("deepseek-prover-v2-7b", "0", 11436)]]
 
@@ -147,26 +149,40 @@ def stop_servers():
     servers.clear()
 
 
-def ollama(port, *args, check=True):
+def ollama(port, *args, check=True, quiet=False):
+    """Run an ollama CLI command. quiet=True sends its progress bars to a log file instead
+    of flooding the notebook output."""
     env = dict(os.environ, OLLAMA_HOST=f"127.0.0.1:{port}")
-    subprocess.run(["ollama", *args], env=env, check=check)
+    if quiet:
+        with open(os.path.join(WORK, "ollama_cli.log"), "a") as log:
+            r = subprocess.run(["ollama", *args], env=env, stdout=log, stderr=subprocess.STDOUT)
+        if check and r.returncode != 0:
+            stop(f"`ollama {' '.join(args)}` failed; see ollama_cli.log in the Output tab")
+        return
+    r = subprocess.run(["ollama", *args], env=env, capture_output=True, text=True)
+    print(r.stdout.strip(), flush=True)
+    if check and r.returncode != 0:
+        stop(f"`ollama {' '.join(args)}` failed: {r.stderr.strip()[-500:]}")
 
 
 def prepare(name, port, pull=True):
     m = MODELS[name]
     if pull:
-        ollama(port, "pull", m["gguf"])
+        t0 = time.time()
+        ollama(port, "pull", m["gguf"], quiet=True)
+        print(f"pulled {m['gguf']} in {time.time() - t0:.0f}s", flush=True)
     path = f"/root/Modelfile.{name}"
     with open(path, "w") as f:
         f.write(f"FROM {m['gguf']}\nPARAMETER num_ctx {m['num_ctx']}\n")
-    ollama(port, "create", name, "-f", path)
+    ollama(port, "create", name, "-f", path, quiet=True)
 
 
-def harness(name, port, out, items=None, attempts=ATTEMPTS, max_tokens=None):
+def harness(name, port, out, items=None, attempts=ATTEMPTS, max_tokens=None, deadline=0):
     cmd = [sys.executable, "-u", "harness/run_eval.py", "--backend", "openai",
            "--base-url", f"http://127.0.0.1:{port}/v1", "--models", name,
            "--attempts", str(attempts), "--trials", str(TRIALS), "--workers", "2",
-           "--max-tokens", str(max_tokens or MODELS[name]["max_tokens"]), "--out", out]
+           "--max-tokens", str(max_tokens or MODELS[name]["max_tokens"]), "--out", out,
+           "--deadline", str(deadline)]
     if items:
         cmd += ["--items", *items]
     return subprocess.Popen(cmd, cwd=REPO)      # progress lines print straight to the cell
@@ -181,15 +197,14 @@ def main():
     install()
     os.makedirs(OUT, exist_ok=True)
 
-    say("4/7 Downloading models (about 25 GB; 5-15 minutes)")
+    say("4/7 Downloading models (about 25 GB; ~5 minutes; progress in ollama_cli.log)")
     for name, gpus, port in every:
         start_server(port, gpus)
         prepare(name, port)
 
-    say("5/7 Smoke test: task P02, one attempt per model")
+    say("5/7 Smoke test: task P02, one attempt per model, full token budget")
     for name, gpus, port in every:     # one at a time, so models never compete for memory
-        harness(name, port, os.path.join(OUT, f"smoke-{name}"), items=["P02"], attempts=1,
-                max_tokens=4096).wait()
+        harness(name, port, os.path.join(OUT, f"smoke-{name}"), items=["P02"], attempts=1).wait()
         ollama(port, "ps", check=False)          # PROCESSOR should read 100% GPU
         ollama(port, "stop", name, check=False)  # unload before the next model
     stop_servers()
@@ -200,11 +215,18 @@ def main():
     say("6/7 Full evaluation (several hours; every attempt is saved as it happens)")
     for i, phase in enumerate(phases, 1):
         t0 = time.time()
+        # Kaggle kills a run at 12 h. Split the time left (to 11.3 h) evenly over the phases
+        # still to run; after its deadline a phase starts no new attempts, so the summary and
+        # zip are always written.
+        end = t_start + RUN_LIMIT_H * 3600
+        deadline = t0 + (end - t0) / (len(phases) - i + 1)
+        print(f"phase {i}: no new attempts after {(deadline - t_start) / 3600:.1f} h", flush=True)
         running = []
         for name, gpus, port in phase:
             start_server(port, gpus)
             prepare(name, port, pull=False)
-            running.append((name, harness(name, port, os.path.join(OUT, name), items=ITEMS)))
+            running.append((name, harness(name, port, os.path.join(OUT, name), items=ITEMS,
+                                          deadline=deadline)))
         for name, p in running:
             p.wait()
             print(f"{name} finished (exit {p.returncode})", flush=True)

@@ -68,6 +68,11 @@ def main():
                 cost += a.get("cost_usd", 0) or 0
                 if a.get("usage"):
                     out_tokens.append(a["usage"].get("output_tokens", 0))
+                s["attempts"] += 1
+                if a["status"] == "fail":
+                    # stage before the colon: length, format, lint, build, match, axioms, replay
+                    s["fail_" + (a.get("reason") or "unknown").split(":")[0].strip()] += 1
+                s["graded"] += a["status"] in ("pass", "fail") and not (a.get("reason") or "").startswith(("length", "format"))
         row = collections.defaultdict(int, s)   # missing counts read as 0
         row.update(cost_usd=round(cost, 4),
                    mean_output_tokens=round(sum(out_tokens) / len(out_tokens)) if out_tokens else 0)
@@ -92,6 +97,15 @@ def main():
             f"| {pct(s['first_real'], s['runs_real'])} | {pct(s['solved_real'], s['runs_real'])} "
             f"| {pct(s['solved_calib'], s['runs_calib'])} | {pct(s['verdict_ok'], s['verdicts'])} "
             f"| {s['mean_output_tokens']} | {'$%.2f' % s['cost_usd'] if paid else 'free'} | {per} |")
+    stages = ["length", "format", "lint", "build", "match", "axioms", "replay"]
+    lines += ["", "## Where attempts failed", "",
+              "`length` = ran out of output tokens; `format` = no usable Lean file; `lint`/`build`/"
+              "`match`/`axioms`/`replay` = grader stages.", "",
+              "| Model | Attempts | Reached the compiler | " + " | ".join(stages) + " |",
+              "|---|---|---|" + "---|" * len(stages)]
+    for model, s in summary.items():
+        lines.append(f"| {model} | {s['attempts']} | {pct(s['graded'], s['attempts'])} | "
+                     + " | ".join(str(s['fail_' + st]) for st in stages) + " |")
     lines += ["", "## Per item (attempt that passed; `-` = not solved)", "",
               "| Item | Calib | " + " | ".join(cfg["models"]) + " |",
               "|---|---|" + "---|" * len(cfg["models"])]
