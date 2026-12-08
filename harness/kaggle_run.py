@@ -1,0 +1,203 @@
+"""One-command Kaggle runner: open-weight models on the benchmark, graded by the Lean kernel.
+
+Paste this single line into a Kaggle notebook cell (GPU T4 x2 and Internet turned on):
+
+  !curl -sSL https://raw.githubusercontent.com/jameskennedy14/LayoutCore/main/harness/kaggle_run.py -o run.py && python -u run.py
+
+Steps: check GPU and internet -> install Lean, clone and build the repo, run the grader
+self-test -> install Ollama -> download three ~8B models (GGUF Q8_0 from Hugging Face) ->
+smoke test (one easy item per model) -> full evaluation -> summary + tlb_results.zip in
+/kaggle/working (the notebook's Output tab).
+
+Models: Qwen3-8B (general) vs. Lean-specialized provers Goedel-Prover-V2-8B and
+DeepSeek-Prover-V2-7B. Set TLB_SMOKE_ONLY=1 to stop after the smoke test.
+"""
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+import urllib.request
+
+REPO_URL = "https://github.com/jameskennedy14/LayoutCore.git"
+REPO = "/root/LayoutCore"
+WORK = "/kaggle/working" if os.path.isdir("/kaggle/working") else os.getcwd()
+OUT = os.path.join(WORK, "results")
+ATTEMPTS = 3          # first try + up to 2 retries with grader feedback
+TRIALS = 1
+ITEMS = os.environ.get("TLB_ITEMS", "").split() or None
+SMOKE_ONLY = os.environ.get("TLB_SMOKE_ONLY") == "1"
+
+# GGUF Q8_0 (near-lossless) builds. num_ctx must hold the ~5k-token prompt, earlier attempts
+# and the new answer. DeepSeek-Prover-V2-7B has no grouped-query attention, so its KV cache
+# is ~3x larger per token: on two GPUs it gets both, on one GPU a smaller build.
+MODELS = {
+    "qwen3-8b": {"gguf": "hf.co/Qwen/Qwen3-8B-GGUF:Q8_0", "num_ctx": 24576, "max_tokens": 8192},
+    "goedel-prover-v2-8b": {"gguf": "hf.co/mradermacher/Goedel-Prover-V2-8B-GGUF:Q8_0",
+                            "num_ctx": 24576, "max_tokens": 8192},
+    "deepseek-prover-v2-7b": {"gguf": "hf.co/unsloth/DeepSeek-Prover-V2-7B-GGUF:Q8_0",
+                              "num_ctx": 24576, "max_tokens": 8192},
+}
+
+os.environ["PATH"] = os.path.expanduser("~/.elan/bin") + ":" + os.environ["PATH"]
+servers = {}
+
+
+def say(msg):
+    print(f"\n=== {msg}", flush=True)
+
+
+def sh(cmd):
+    print("$", cmd, flush=True)
+    subprocess.run(cmd, shell=True, check=True)
+
+
+def stop(msg):
+    print(f"\nSTOPPED: {msg}", flush=True)
+    sys.exit(1)
+
+
+def check_environment():
+    say("1/7 Checking GPU and internet")
+    gpus = subprocess.run("nvidia-smi -L", shell=True, capture_output=True, text=True).stdout
+    n = len([l for l in gpus.splitlines() if l.startswith("GPU")])
+    print(gpus.strip() or "no GPU visible")
+    if n == 0:
+        stop("no GPU. In the notebook: Settings -> Accelerator -> GPU T4 x2, then run again.")
+    try:
+        urllib.request.urlopen("https://github.com", timeout=10)
+    except Exception:
+        stop("no internet. Turn Internet on (Settings / right panel 'Session options'); "
+             "Kaggle requires a phone-verified account for this.")
+    return n
+
+
+def schedule(n_gpus):
+    if n_gpus >= 2:   # one model per GPU, then DeepSeek across both
+        return [[("qwen3-8b", "0", 11434), ("goedel-prover-v2-8b", "1", 11435)],
+                [("deepseek-prover-v2-7b", "0,1", 11436)]]
+    MODELS["deepseek-prover-v2-7b"].update(
+        gguf="hf.co/unsloth/DeepSeek-Prover-V2-7B-GGUF:Q6_K", num_ctx=16384, max_tokens=6144)
+    return [[("qwen3-8b", "0", 11434)], [("goedel-prover-v2-8b", "0", 11435)],
+            [("deepseek-prover-v2-7b", "0", 11436)]]
+
+
+def install():
+    say("2/7 Installing Lean, building the benchmark, running the grader self-test")
+    sh("curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh"
+       " | sh -s -- -y --default-toolchain none > /dev/null")
+    shutil.rmtree(REPO, ignore_errors=True)
+    sh(f"git clone -q {REPO_URL} {REPO}")
+    sh(f"cd {REPO} && git log --oneline -1 && lake build 2>&1 | tail -1")
+    sh(f"cd {REPO} && python3 grader/selftest.py | tail -1")
+    say("3/7 Installing the openai client and Ollama")
+    sh(f"{sys.executable} -m pip install -q openai")
+    sh("apt-get install -y -qq zstd > /dev/null 2>&1 || true")
+    sh("curl -fsSL https://ollama.com/install.sh | sh 2>&1 | tail -2")
+
+
+def start_server(port, gpus):
+    env = dict(os.environ, OLLAMA_HOST=f"127.0.0.1:{port}", CUDA_VISIBLE_DEVICES=gpus,
+               OLLAMA_MODELS="/root/ollama-models", OLLAMA_NUM_PARALLEL="1",
+               OLLAMA_KEEP_ALIVE="-1")
+    log = open(os.path.join(WORK, f"ollama_{port}.log"), "w")
+    servers[port] = subprocess.Popen(["ollama", "serve"], env=env, stdout=log,
+                                     stderr=subprocess.STDOUT)
+    for _ in range(60):
+        try:
+            urllib.request.urlopen(f"http://127.0.0.1:{port}/api/version", timeout=2)
+            return
+        except Exception:
+            time.sleep(1)
+    stop(f"Ollama did not start on port {port}; see ollama_{port}.log in the Output tab")
+
+
+def stop_servers():
+    for p in servers.values():
+        p.terminate()
+    for p in servers.values():
+        p.wait()
+    servers.clear()
+
+
+def ollama(port, *args, check=True):
+    env = dict(os.environ, OLLAMA_HOST=f"127.0.0.1:{port}")
+    subprocess.run(["ollama", *args], env=env, check=check)
+
+
+def prepare(name, port, pull=True):
+    m = MODELS[name]
+    if pull:
+        ollama(port, "pull", m["gguf"])
+    path = f"/root/Modelfile.{name}"
+    with open(path, "w") as f:
+        f.write(f"FROM {m['gguf']}\nPARAMETER num_ctx {m['num_ctx']}\n")
+    ollama(port, "create", name, "-f", path)
+
+
+def harness(name, port, out, items=None, attempts=ATTEMPTS, max_tokens=None):
+    cmd = [sys.executable, "-u", "harness/run_eval.py", "--backend", "openai",
+           "--base-url", f"http://127.0.0.1:{port}/v1", "--models", name,
+           "--attempts", str(attempts), "--trials", str(TRIALS), "--workers", "2",
+           "--max-tokens", str(max_tokens or MODELS[name]["max_tokens"]), "--out", out]
+    if items:
+        cmd += ["--items", *items]
+    return subprocess.Popen(cmd, cwd=REPO)      # progress lines print straight to the cell
+
+
+def main():
+    t_start = time.time()
+    n_gpus = check_environment()
+    phases = schedule(n_gpus)
+    every = [e for ph in phases for e in ph]
+    print(f"{n_gpus} GPU(s); schedule:", [[m for m, _, _ in ph] for ph in phases])
+    install()
+    os.makedirs(OUT, exist_ok=True)
+
+    say("4/7 Downloading models (about 25 GB; 5-15 minutes)")
+    for name, gpus, port in every:
+        start_server(port, gpus)
+        prepare(name, port)
+
+    say("5/7 Smoke test: task P02, one attempt per model")
+    for name, gpus, port in every:     # one at a time, so models never compete for memory
+        harness(name, port, os.path.join(OUT, f"smoke-{name}"), items=["P02"], attempts=1,
+                max_tokens=4096).wait()
+        ollama(port, "ps", check=False)          # PROCESSOR should read 100% GPU
+        ollama(port, "stop", name, check=False)  # unload before the next model
+    stop_servers()
+    if SMOKE_ONLY:
+        say("TLB_SMOKE_ONLY=1: stopping after the smoke test")
+        return
+
+    say("6/7 Full evaluation (several hours; every attempt is saved as it happens)")
+    for i, phase in enumerate(phases, 1):
+        t0 = time.time()
+        running = []
+        for name, gpus, port in phase:
+            start_server(port, gpus)
+            prepare(name, port, pull=False)
+            running.append((name, harness(name, port, os.path.join(OUT, name), items=ITEMS)))
+        for name, p in running:
+            p.wait()
+            print(f"{name} finished (exit {p.returncode})", flush=True)
+        stop_servers()
+        print(f"phase {i}/{len(phases)} took {(time.time() - t0) / 3600:.1f} h", flush=True)
+
+    say("7/7 Summary")
+    subprocess.run([sys.executable, "harness/summarize.py",
+                    *[os.path.join(OUT, n) for n, _, _ in every], "--out", OUT],
+                   cwd=REPO, check=True)
+    env = subprocess.run(f"cd {REPO} && git rev-parse HEAD; ollama --version; "
+                         "nvidia-smi --query-gpu=name,memory.total --format=csv",
+                         shell=True, capture_output=True, text=True).stdout
+    with open(os.path.join(OUT, "environment.txt"), "w") as f:
+        f.write(env + "\n" + json.dumps(MODELS, indent=2) + "\n")
+    shutil.make_archive(os.path.join(WORK, "tlb_results"), "zip", WORK, "results")
+    print(f"\nDONE in {(time.time() - t_start) / 3600:.1f} h. Download tlb_results.zip from "
+          "the Output tab.", flush=True)
+
+
+if __name__ == "__main__":
+    main()

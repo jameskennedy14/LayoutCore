@@ -61,9 +61,10 @@ answer with the real grader (kernel track), and feeds the grader's errors back f
 model: first-try and with-feedback solve rates, split into real-reasoning vs. calibration
 items, verdict accuracy on prove-or-disprove items, output tokens and cost.
 
-- **Open-weight models, free:** `harness/kaggle_open_models.ipynb` runs Qwen3-8B (general) and
-  two Lean-specialized provers, Goedel-Prover-V2-8B and DeepSeek-Prover-V2-7B, on Kaggle's free
-  T4 GPUs through Ollama's OpenAI-compatible API. Instructions are in its first cell.
+- **Open-weight models, free:** `harness/kaggle_run.py` runs Qwen3-8B (general) and two
+  Lean-specialized provers, Goedel-Prover-V2-8B and DeepSeek-Prover-V2-7B, on Kaggle's free
+  T4 GPUs through Ollama's OpenAI-compatible API. In a Kaggle notebook (GPU T4 x2, Internet on):
+  `!curl -sSL https://raw.githubusercontent.com/jameskennedy14/LayoutCore/main/harness/kaggle_run.py -o run.py && python -u run.py`
 - **Any OpenAI-compatible server:** `--backend openai --base-url http://host:port/v1`.
 - **Claude models:** `--backend anthropic` (needs `ANTHROPIC_API_KEY`).
 - **Free dry run:** `--models mock` replays the reference proofs after a deliberate failure.
