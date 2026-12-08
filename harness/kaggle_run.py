@@ -49,8 +49,9 @@ def say(msg):
 
 
 def sh(cmd):
+    """Run in bash with pipefail, so a failure inside `a | tail` is not hidden."""
     print("$", cmd, flush=True)
-    subprocess.run(cmd, shell=True, check=True)
+    subprocess.run(["bash", "-o", "pipefail", "-c", cmd], check=True)
 
 
 def stop(msg):
@@ -92,9 +93,34 @@ def install():
     sh(f"cd {REPO} && git log --oneline -1 && lake build 2>&1 | tail -1")
     sh(f"cd {REPO} && python3 grader/selftest.py | tail -1")
     say("3/7 Installing the openai client and Ollama")
-    sh(f"{sys.executable} -m pip install -q openai")
-    sh("apt-get install -y -qq zstd > /dev/null 2>&1 || true")
-    sh("curl -fsSL https://ollama.com/install.sh | sh 2>&1 | tail -2")
+    sh(f"{sys.executable} -m pip install -q openai zstandard")
+    install_ollama()
+
+
+OLLAMA_URL = "https://ollama.com/download/ollama-linux-amd64.tar.zst"
+
+
+def install_ollama(dest="/usr/local"):
+    """Install Ollama the way its install.sh does (unpack the release archive into /usr/local,
+    giving bin/ollama and lib/ollama), but decompress in Python, so the `zstd` command-line
+    tool and apt are not needed."""
+    if shutil.which("ollama"):
+        print("ollama already installed:", shutil.which("ollama"), flush=True)
+        return
+    import tarfile
+    import zstandard
+    print(f"downloading and unpacking {OLLAMA_URL} (~1.7 GB) into {dest}", flush=True)
+    req = urllib.request.urlopen(OLLAMA_URL, timeout=60)
+    kw = {"filter": "data"} if hasattr(tarfile, "data_filter") else {}
+    with zstandard.ZstdDecompressor().stream_reader(req) as r, \
+            tarfile.open(fileobj=r, mode="r|") as t:
+        t.extractall(dest, **kw)
+    exe = os.path.join(dest, "bin", "ollama")
+    if not os.access(exe, os.X_OK):
+        stop(f"Ollama install failed: {exe} missing or not executable")
+    if dest == "/usr/local" and not shutil.which("ollama"):
+        stop("Ollama unpacked but not on PATH")
+    print("installed", exe, flush=True)
 
 
 def start_server(port, gpus):
