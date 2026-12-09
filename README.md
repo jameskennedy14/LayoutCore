@@ -68,6 +68,14 @@ items, verdict accuracy on prove-or-disprove items, output tokens and cost.
 - **Any OpenAI-compatible server:** `--backend openai --base-url http://host:port/v1`.
 - **Claude models:** `--backend anthropic` (needs `ANTHROPIC_API_KEY`).
 - **Free dry run:** `--models mock` replays the reference proofs after a deliberate failure.
+- **Small models on a laptop CPU:** `harness/local_run.sh` runs Qwen3-1.7B against its Lean-tuned
+  twin Kimina-Prover-Distill-1.7B.
+
+### Results so far
+
+| Run | Models | Result |
+|---|---|---|
+| [local-cpu-1.7b](results/local-cpu-1.7b/README.md) | Qwen3-1.7B vs. Kimina-Prover-Distill-1.7B (same base, Lean-tuned), 8 tasks, 1 attempt, 3,072 tokens | Both 0/8. 14 of 16 attempts ran out of tokens while evaluating definitions by hand; neither model tried `decide`, which closes all 6 calibration tasks |
 
 ## Items
 

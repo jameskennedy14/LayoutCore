@@ -1,0 +1,24 @@
+{
+  "models": [
+    "qwen3-1.7b"
+  ],
+  "items": [
+    "P01",
+    "P02",
+    "P06",
+    "P07",
+    "P15",
+    "P21",
+    "P03",
+    "P18"
+  ],
+  "attempts": 1,
+  "trials": 1,
+  "backend": "openai",
+  "effort": null,
+  "temperature": 0.6,
+  "top_p": 0.95,
+  "max_tokens": 3072,
+  "track": "kernel",
+  "started": "20261208-174619"
+}
